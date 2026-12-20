@@ -1,0 +1,47 @@
+#root {
+  width: 100%;
+}
+
+.welcome-card {
+  width: min(100% - 2rem, 42rem);
+  margin: 10vh auto;
+  padding: clamp(2rem, 7vw, 4rem);
+  border: 1px solid #dce5e1;
+  border-radius: 1.5rem;
+  background: #ffffff;
+  box-shadow: 0 1.5rem 4rem rgb(24 54 42 / 8%);
+}
+
+.eyebrow {
+  margin: 0 0 1rem;
+  color: #26734d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #183629;
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.welcome-message {
+  max-width: 32rem;
+  margin: 1.5rem 0 0;
+  color: #42584d;
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+.setup-note {
+  margin: 2rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid #e6ece9;
+  color: #64746c;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
