@@ -1,9 +1,12 @@
-import { Schema, model, models, type InferSchemaType } from "mongoose";
+
+import mongoose, { Schema, type InferSchemaType } from "mongoose";
 
 export const APPLICATION_STATUSES = [
+  "Wishlist",
   "Applied",
+  "Test",
   "Interview",
-  "Selected",
+  "Offer",
   "Rejected",
 ] as const;
 
@@ -14,27 +17,108 @@ export const APPLICATION_TYPES = [
   "Other",
 ] as const;
 
-const applicationSchema = new Schema(
+const timelineEntrySchema = new Schema(
   {
-    company: { type: String, required: true, trim: true, maxlength: 100 },
-    role: { type: String, required: true, trim: true, maxlength: 120 },
     status: {
       type: String,
       enum: APPLICATION_STATUSES,
       required: true,
     },
-    appliedDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
-    type: { type: String, enum: APPLICATION_TYPES, required: true },
-    location: { type: String, required: true, trim: true, maxlength: 100 },
-    jobUrl: { type: String, required: true, maxlength: 2048 },
-    notes: { type: String, required: true, maxlength: 1000 },
-    legacyId: { type: String, trim: true, maxlength: 128 },
+    date: {
+      type: Date,
+      required: true,
+      default: Date.now,
+    },
   },
-  { timestamps: true, versionKey: false, strict: "throw" },
+  {
+    _id: false,
+    versionKey: false,
+  },
 );
 
-applicationSchema.index({ legacyId: 1 }, { unique: true, sparse: true });
+const applicationSchema = new Schema(
+  {
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    legacyId: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    company: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 120,
+    },
+    role: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 120,
+    },
+    status: {
+      type: String,
+      enum: APPLICATION_STATUSES,
+      default: "Applied",
+      required: true,
+    },
+    appliedDate: {
+      type: String,
+      required: true,
+    },
+    deadline: {
+      type: String,
+      default: "",
+    },
+    timeline: {
+      type: [timelineEntrySchema],
+      default: [],
+    },
+    type: {
+      type: String,
+      enum: APPLICATION_TYPES,
+      default: "Full-time",
+      required: true,
+    },
+    location: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: "",
+    },
+    jobUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+      default: "",
+    },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+    strict: "throw",
+  },
+);
 
-export type ApplicationDocument = InferSchemaType<typeof applicationSchema>;
+applicationSchema.index(
+  { userId: 1, legacyId: 1 },
+  { unique: true, sparse: true },
+);
+
+export type ApplicationDocument = InferSchemaType<
+  typeof applicationSchema
+>;
+
 export const ApplicationModel =
-  models.Application ?? model("Application", applicationSchema);
+  mongoose.models.Application ??
+  mongoose.model("Application", applicationSchema);

@@ -1,7 +1,10 @@
+
 export const APPLICATION_STATUSES = [
+  "Wishlist",
   "Applied",
+  "Test",
   "Interview",
-  "Selected",
+  "Offer",
   "Rejected",
 ] as const;
 
@@ -16,12 +19,19 @@ export const APPLICATION_TYPES = [
 
 export type ApplicationType = (typeof APPLICATION_TYPES)[number];
 
+export interface StatusTimelineEntry {
+  status: ApplicationStatus;
+  date: string;
+}
+
 export interface Application {
   id: string;
   company: string;
   role: string;
   status: ApplicationStatus;
   appliedDate: string;
+  deadline: string;
+  timeline: StatusTimelineEntry[];
   type: ApplicationType;
   location: string;
   jobUrl: string;
@@ -32,5 +42,5 @@ export interface Application {
 
 export type ApplicationFormValues = Omit<
   Application,
-  "id" | "createdAt" | "updatedAt"
+  "id" | "createdAt" | "updatedAt" | "timeline"
 >;

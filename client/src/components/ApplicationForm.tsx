@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   APPLICATION_STATUSES,
@@ -41,13 +42,14 @@ function ApplicationForm({
   const [company, setCompany] = useState(application?.company ?? "");
   const [role, setRole] = useState(application?.role ?? "");
   const [status, setStatus] = useState<ApplicationStatus>(
-    application?.status ?? "Applied",
+    application?.status ?? "Wishlist",
   );
   const [appliedDate, setAppliedDate] = useState(
     application?.appliedDate ?? new Date().toISOString().slice(0, 10),
   );
+  const [deadline, setDeadline] = useState(application?.deadline ?? "");
   const [type, setType] = useState<ApplicationType>(
-    application?.type ?? "Full-time",
+    application?.type ?? "Internship",
   );
   const [location, setLocation] = useState(application?.location ?? "");
   const [jobUrl, setJobUrl] = useState(application?.jobUrl ?? "");
@@ -56,14 +58,10 @@ function ApplicationForm({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) {
-      dialog.showModal();
-    }
+    if (dialog && !dialog.open) dialog.showModal();
 
     return () => {
-      if (dialog?.open) {
-        dialog.close();
-      }
+      if (dialog?.open) dialog.close();
     };
   }, []);
 
@@ -71,29 +69,24 @@ function ApplicationForm({
     event.preventDefault();
 
     const nextErrors: FormErrors = {};
-    if (!company.trim()) {
-      nextErrors.company = "Enter a company name.";
-    }
-    if (!role.trim()) {
-      nextErrors.role = "Enter a role or position.";
-    }
-    if (!appliedDate) {
-      nextErrors.appliedDate = "Choose the date you applied.";
-    }
+
+    if (!company.trim()) nextErrors.company = "Enter a company name.";
+    if (!role.trim()) nextErrors.role = "Enter a role or position.";
+    if (!appliedDate) nextErrors.appliedDate = "Choose the date you applied.";
+
     if (jobUrl.trim() && !isValidJobUrl(jobUrl.trim())) {
       nextErrors.jobUrl = "Enter a valid URL starting with http:// or https://.";
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
-      return;
-    }
+    if (Object.keys(nextErrors).length > 0) return;
 
     void onSave({
       company: company.trim(),
       role: role.trim(),
       status,
       appliedDate,
+      deadline,
       type,
       location: location.trim(),
       jobUrl: jobUrl.trim(),
@@ -116,7 +109,9 @@ function ApplicationForm({
       <form className="application-form" onSubmit={handleSubmit} noValidate>
         <header className="form-heading">
           <div>
-            <p className="eyebrow">{application ? "Update details" : "New opportunity"}</p>
+            <p className="eyebrow">
+              {application ? "Update details" : "New opportunity"}
+            </p>
             <h2 id="application-form-title">
               {application ? "Edit application" : "Add application"}
             </h2>
@@ -133,38 +128,28 @@ function ApplicationForm({
 
         <div className="form-grid">
           <label className="form-field">
-            <span>Company <span className="required-mark">*</span></span>
+            <span>Company *</span>
             <input
               autoFocus
               value={company}
               onChange={(event) => setCompany(event.target.value)}
               aria-invalid={Boolean(errors.company)}
-              aria-describedby={errors.company ? "company-error" : undefined}
-              placeholder="e.g. Northstar Labs"
+              placeholder="e.g. Google"
               maxLength={100}
             />
-            {errors.company && (
-              <span className="field-error" id="company-error">
-                {errors.company}
-              </span>
-            )}
+            {errors.company && <span className="field-error">{errors.company}</span>}
           </label>
 
           <label className="form-field">
-            <span>Role or position <span className="required-mark">*</span></span>
+            <span>Role or position *</span>
             <input
               value={role}
               onChange={(event) => setRole(event.target.value)}
               aria-invalid={Boolean(errors.role)}
-              aria-describedby={errors.role ? "role-error" : undefined}
-              placeholder="e.g. Frontend Developer Intern"
+              placeholder="e.g. Software Developer Intern"
               maxLength={120}
             />
-            {errors.role && (
-              <span className="field-error" id="role-error">
-                {errors.role}
-              </span>
-            )}
+            {errors.role && <span className="field-error">{errors.role}</span>}
           </label>
 
           <label className="form-field">
@@ -175,30 +160,32 @@ function ApplicationForm({
                 setStatus(event.target.value as ApplicationStatus)
               }
             >
-              {APPLICATION_STATUSES.map((applicationStatus) => (
-                <option key={applicationStatus} value={applicationStatus}>
-                  {applicationStatus}
-                </option>
+              {APPLICATION_STATUSES.map((item) => (
+                <option key={item} value={item}>{item}</option>
               ))}
             </select>
           </label>
 
           <label className="form-field">
-            <span>Applied date <span className="required-mark">*</span></span>
+            <span>Applied date *</span>
             <input
               type="date"
               value={appliedDate}
               onChange={(event) => setAppliedDate(event.target.value)}
               aria-invalid={Boolean(errors.appliedDate)}
-              aria-describedby={
-                errors.appliedDate ? "applied-date-error" : undefined
-              }
             />
             {errors.appliedDate && (
-              <span className="field-error" id="applied-date-error">
-                {errors.appliedDate}
-              </span>
+              <span className="field-error">{errors.appliedDate}</span>
             )}
+          </label>
+
+          <label className="form-field">
+            <span>Deadline</span>
+            <input
+              type="date"
+              value={deadline}
+              onChange={(event) => setDeadline(event.target.value)}
+            />
           </label>
 
           <label className="form-field">
@@ -209,10 +196,8 @@ function ApplicationForm({
                 setType(event.target.value as ApplicationType)
               }
             >
-              {APPLICATION_TYPES.map((applicationType) => (
-                <option key={applicationType} value={applicationType}>
-                  {applicationType}
-                </option>
+              {APPLICATION_TYPES.map((item) => (
+                <option key={item} value={item}>{item}</option>
               ))}
             </select>
           </label>
@@ -222,7 +207,7 @@ function ApplicationForm({
             <input
               value={location}
               onChange={(event) => setLocation(event.target.value)}
-              placeholder="e.g. Remote or Toronto, ON"
+              placeholder="e.g. Remote or Pune"
               maxLength={100}
             />
           </label>
@@ -234,15 +219,10 @@ function ApplicationForm({
               value={jobUrl}
               onChange={(event) => setJobUrl(event.target.value)}
               aria-invalid={Boolean(errors.jobUrl)}
-              aria-describedby={errors.jobUrl ? "job-url-error" : undefined}
               placeholder="https://company.com/careers/role"
               maxLength={2048}
             />
-            {errors.jobUrl && (
-              <span className="field-error" id="job-url-error">
-                {errors.jobUrl}
-              </span>
-            )}
+            {errors.jobUrl && <span className="field-error">{errors.jobUrl}</span>}
           </label>
 
           <label className="form-field form-field-wide">
@@ -258,11 +238,23 @@ function ApplicationForm({
         </div>
 
         <footer className="form-actions">
-          <button className="button button-secondary" type="button" onClick={onCancel}>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onCancel}
+          >
             Cancel
           </button>
-          <button className="button button-primary" type="submit" disabled={isSaving}>
-            {isSaving ? "Saving…" : application ? "Save changes" : "Add application"}
+          <button
+            className="button button-primary"
+            type="submit"
+            disabled={isSaving}
+          >
+            {isSaving
+              ? "Saving..."
+              : application
+                ? "Save changes"
+                : "Add application"}
           </button>
         </footer>
       </form>
