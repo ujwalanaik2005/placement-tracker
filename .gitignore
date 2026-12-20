@@ -1,5 +1,9 @@
-node_modules
+node_modules/
 .env
-dist
-build
-coverage
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+*.log
+client/.vite/
