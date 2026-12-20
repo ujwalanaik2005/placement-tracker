@@ -4,6 +4,10 @@ A beginner-friendly MERN application for organizing job and internship
 applications. The project is split into a React frontend and an Express API.
 MongoDB and authentication will be added in a later phase.
 
+The current application dashboard stores its data temporarily in your
+browser's localStorage. Data is limited to this browser profile and is not
+synced or backed up.
+
 ## Project structure
 
 ```text
