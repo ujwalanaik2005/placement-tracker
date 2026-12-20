@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import * as applicationApi from "../lib/applicationApi";
 import type {
@@ -13,12 +14,23 @@ export function useApplications() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (!applicationApi.getAuthToken()) {
+      setApplications([]);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
+
     try {
       setApplications(await applicationApi.listApplications());
       setError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Applications could not be loaded.");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Applications could not be loaded.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -29,6 +41,11 @@ export function useApplications() {
   }, []);
 
   useEffect(() => {
+    if (!applicationApi.getAuthToken()) {
+      setIsLoading(false);
+      return;
+    }
+
     void refresh();
   }, [refresh]);
 
@@ -41,13 +58,18 @@ export function useApplications() {
       setIsSaving(true);
       setError(null);
       setSuccess(null);
+
       try {
         const result = await operation();
         reconcile(result);
         setSuccess(successMessage);
         return true;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "The change could not be saved.");
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "The change could not be saved.",
+        );
         return false;
       } finally {
         setIsSaving(false);
@@ -60,19 +82,25 @@ export function useApplications() {
     async (values: ApplicationFormValues): Promise<boolean> =>
       mutate(
         () => applicationApi.createApplication(values),
-        (application) => setApplications((current) => [application, ...current]),
+        (application) =>
+          setApplications((current) => [application, ...current]),
         "Application added.",
       ),
     [mutate],
   );
 
   const updateApplication = useCallback(
-    async (id: string, values: ApplicationFormValues): Promise<boolean> =>
+    async (
+      id: string,
+      values: ApplicationFormValues,
+    ): Promise<boolean> =>
       mutate(
         () => applicationApi.updateApplication(id, values),
         (updated) =>
           setApplications((current) =>
-            current.map((application) => application.id === id ? updated : application),
+            current.map((application) =>
+              application.id === id ? updated : application,
+            ),
           ),
         "Application updated.",
       ),
@@ -83,7 +111,10 @@ export function useApplications() {
     async (id: string): Promise<boolean> =>
       mutate(
         () => applicationApi.deleteApplication(id),
-        () => setApplications((current) => current.filter((application) => application.id !== id)),
+        () =>
+          setApplications((current) =>
+            current.filter((application) => application.id !== id),
+          ),
         "Application deleted.",
       ),
     [mutate],

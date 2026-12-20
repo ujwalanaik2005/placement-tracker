@@ -1,4 +1,6 @@
+
 import { useEffect, useMemo, useState } from "react";
+import AuthForm from "./components/AuthForm";
 import ApplicationFilters, {
   type StatusFilter,
 } from "./components/ApplicationFilters";
@@ -11,7 +13,13 @@ import {
   exportLegacyApplications,
   readLegacyApplications,
 } from "./lib/applicationStorage";
-import { createApplication, listApplications } from "./lib/applicationApi";
+import {
+  clearAuthToken,
+  getAuthToken,
+  listApplications,
+  createApplication,
+  type AuthUser,
+} from "./lib/applicationApi";
 import type {
   Application,
   ApplicationFormValues,
@@ -19,6 +27,9 @@ import type {
 import "./App.css";
 
 function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+
   const {
     applications,
     error,
@@ -30,6 +41,7 @@ function App() {
     updateApplication,
     deleteApplication,
   } = useApplications();
+
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("All");
   const [activeApplication, setActiveApplication] = useState<
@@ -44,6 +56,50 @@ function App() {
   const [migrationComplete, setMigrationComplete] = useState(false);
 
   useEffect(() => {
+    const token = getAuthToken();
+
+    if (!token) {
+      setIsCheckingSession(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function restoreSession() {
+      try {
+        const data = await listApplications();
+
+        if (!cancelled) {
+          replaceApplications(data);
+          setUser({
+            id: "authenticated-user",
+            name: "Welcome back",
+            email: "",
+          });
+        }
+      } catch {
+        clearAuthToken();
+
+        if (!cancelled) {
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsCheckingSession(false);
+        }
+      }
+    }
+
+    void restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [replaceApplications]);
+
+  useEffect(() => {
+    if (!user) return;
+
     try {
       setLegacyApplications(readLegacyApplications());
     } catch (cause) {
@@ -53,13 +109,15 @@ function App() {
           : "Local applications could not be read.",
       );
     }
-  }, []);
+  }, [user]);
 
   const filteredApplications = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
 
     return applications.filter((application) => {
-      const matchesStatus = status === "All" || application.status === status;
+      const matchesStatus =
+        status === "All" || application.status === status;
+
       const matchesSearch =
         query.length === 0 ||
         [application.company, application.role, application.location].some(
@@ -69,6 +127,35 @@ function App() {
       return matchesStatus && matchesSearch;
     });
   }, [applications, search, status]);
+
+  function handleAuthenticated(authenticatedUser: AuthUser) {
+    setUser(authenticatedUser);
+    setSearch("");
+    setStatus("All");
+    setLegacyApplications(null);
+    setMigrationError(null);
+
+    void listApplications()
+      .then(replaceApplications)
+      .catch((cause) => {
+        setMigrationError(
+          cause instanceof Error
+            ? cause.message
+            : "Applications could not be loaded.",
+        );
+      });
+  }
+
+  function handleLogout() {
+    clearAuthToken();
+    setUser(null);
+    replaceApplications([]);
+    setLegacyApplications(null);
+    setMigrationError(null);
+    setMigrationComplete(false);
+    setIsFormOpen(false);
+    setActiveApplication(undefined);
+  }
 
   async function handleDelete(application: Application) {
     if (window.confirm(`Delete the application to ${application.company}?`)) {
@@ -99,9 +186,10 @@ function App() {
 
   async function handleMigration() {
     if (!legacyApplications || isMigrating) return;
+
     if (
       !window.confirm(
-        `Import ${legacyApplications.length} saved applications to the server? Your local data will remain until the import is verified and backed up.`,
+        `Import ${legacyApplications.length} saved applications to your account? Your local data will remain until the import is verified and backed up.`,
       )
     ) {
       return;
@@ -109,8 +197,10 @@ function App() {
 
     setIsMigrating(true);
     setMigrationError(null);
+
     try {
       const imported = [];
+
       for (const application of legacyApplications) {
         const {
           id,
@@ -118,11 +208,15 @@ function App() {
           updatedAt: _updatedAt,
           ...values
         } = application;
+
         imported.push(await createApplication(values, id));
       }
 
       const serverApplications = await listApplications();
-      const serverIds = new Set(serverApplications.map((application) => application.id));
+      const serverIds = new Set(
+        serverApplications.map((application) => application.id),
+      );
+
       if (imported.some((application) => !serverIds.has(application.id))) {
         throw new Error(
           "The server could not verify every imported application. Your original local data was kept; retry the import.",
@@ -149,21 +243,43 @@ function App() {
       exportLegacyApplications();
     } catch (cause) {
       setMigrationError(
-        cause instanceof Error ? cause.message : "Local data could not be exported.",
+        cause instanceof Error
+          ? cause.message
+          : "Local data could not be exported.",
       );
     }
+  }
+
+  if (isCheckingSession) {
+    return (
+      <main className="auth-page">
+        <p role="status">Checking your session...</p>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return <AuthForm onAuthenticated={handleAuthenticated} />;
   }
 
   return (
     <main className="dashboard-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Placement Tracker home">
-          <span className="brand-mark" aria-hidden="true">
-            P
-          </span>
+          <span className="brand-mark" aria-hidden="true">P</span>
           <span>Placement Tracker</span>
         </a>
-        <span className="topbar-label">PERSONAL WORKSPACE</span>
+
+        <div className="topbar-actions">
+          <span className="topbar-label">{user.name}</span>
+          <button
+            className="text-button"
+            type="button"
+            onClick={handleLogout}
+          >
+            Log out
+          </button>
+        </div>
       </header>
 
       <div className="dashboard-content">
@@ -175,6 +291,7 @@ function App() {
               Keep your job search organized, one opportunity at a time.
             </p>
           </div>
+
           <button
             className="button button-primary add-application-button"
             type="button"
@@ -190,43 +307,67 @@ function App() {
             <span>{error}</span>
           </div>
         )}
-        {isLoading && <p role="status">Loading applications…</p>}
-        {isSaving && <p role="status">Saving changes…</p>}
+
+        {isLoading && <p role="status">Loading applications...</p>}
+        {isSaving && <p role="status">Saving changes...</p>}
         {success && <p role="status">{success}</p>}
+
         {migrationError && (
           <div className="storage-alert" role="alert">
             <strong>Local data import issue</strong>
             <span>{migrationError}</span>
-            <button className="text-button" type="button" onClick={handleExport}>
+            <button
+              className="text-button"
+              type="button"
+              onClick={handleExport}
+            >
               Export local data
             </button>
           </div>
         )}
+
         {legacyApplications && (
-          <section className="migration-notice" aria-label="Import local applications">
+          <section
+            className="migration-notice"
+            aria-label="Import local applications"
+          >
             <div>
               <strong>
-                {legacyApplications.length} saved {legacyApplications.length === 1 ? "application" : "applications"} on this device
+                {legacyApplications.length} saved{" "}
+                {legacyApplications.length === 1
+                  ? "application"
+                  : "applications"}{" "}
+                on this device
               </strong>
               <p>
-                Import them to the server? The original local data will be backed up before it is removed.
+                Import them to your account? The original local data will be
+                backed up before it is removed.
               </p>
             </div>
+
             <button
               className="button button-primary"
               type="button"
               onClick={() => void handleMigration()}
               disabled={isMigrating}
             >
-              {isMigrating ? "Importing…" : "Review and import"}
+              {isMigrating ? "Importing..." : "Review and import"}
             </button>
-            <button className="text-button" type="button" onClick={handleExport}>
+
+            <button
+              className="text-button"
+              type="button"
+              onClick={handleExport}
+            >
               Export local data
             </button>
           </section>
         )}
+
         {migrationComplete && (
-          <p role="status">Local applications were imported and backed up on this device.</p>
+          <p role="status">
+            Local applications were imported and backed up on this device.
+          </p>
         )}
 
         <DashboardSummary applications={applications} />
@@ -237,7 +378,9 @@ function App() {
               <h2>All applications</h2>
               <p>
                 {filteredApplications.length}{" "}
-                {filteredApplications.length === 1 ? "opportunity" : "opportunities"}
+                {filteredApplications.length === 1
+                  ? "opportunity"
+                  : "opportunities"}
               </p>
             </div>
           </div>

@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import type { Request, RequestHandler, Response } from "express";
 import {
@@ -7,6 +8,7 @@ import {
   listApplications,
   updateApplication,
 } from "../controllers/applicationController.js";
+import { authenticate } from "../middleware/authenticate.js";
 
 const router = Router();
 
@@ -17,6 +19,8 @@ function asyncRoute(
     void handler(request, response).catch(next);
   };
 }
+
+router.use(authenticate);
 
 router.get("/", asyncRoute(listApplications));
 router.get("/:id", asyncRoute(getApplication));

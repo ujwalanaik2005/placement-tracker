@@ -1,3 +1,4 @@
+
 import {
   APPLICATION_STATUSES,
   type Application,
@@ -9,9 +10,11 @@ interface DashboardSummaryProps {
 }
 
 const STATUS_TONES: Record<ApplicationStatus, string> = {
+  Wishlist: "gray",
   Applied: "blue",
+  Test: "orange",
   Interview: "purple",
-  Selected: "green",
+  Offer: "green",
   Rejected: "red",
 };
 
@@ -21,8 +24,29 @@ function DashboardSummary({ applications }: DashboardSummaryProps) {
       result[application.status] += 1;
       return result;
     },
-    { Applied: 0, Interview: 0, Selected: 0, Rejected: 0 },
+    {
+      Wishlist: 0,
+      Applied: 0,
+      Test: 0,
+      Interview: 0,
+      Offer: 0,
+      Rejected: 0,
+    },
   );
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const nextWeek = new Date(today);
+  nextWeek.setDate(today.getDate() + 7);
+
+  const upcomingDeadlines = applications.filter((application) => {
+    if (!application.deadline) return false;
+
+    const deadline = new Date(`${application.deadline}T00:00:00`);
+
+    return deadline >= today && deadline <= nextWeek;
+  }).length;
 
   return (
     <section className="summary-grid" aria-label="Application summary">
@@ -31,17 +55,22 @@ function DashboardSummary({ applications }: DashboardSummaryProps) {
         <strong className="summary-value">{applications.length}</strong>
         <span className="summary-hint">Across all statuses</span>
       </article>
+
       {APPLICATION_STATUSES.map((status) => (
         <article className="summary-card" key={status}>
           <span className="summary-label">{status}</span>
           <strong className={`summary-value tone-${STATUS_TONES[status]}`}>
             {counts[status]}
           </strong>
-          <span className="summary-hint">
-            {status === "Interview" ? "In progress" : "Applications"}
-          </span>
+          <span className="summary-hint">Applications</span>
         </article>
       ))}
+
+      <article className="summary-card">
+        <span className="summary-label">Upcoming deadlines</span>
+        <strong className="summary-value">{upcomingDeadlines}</strong>
+        <span className="summary-hint">Within 7 days</span>
+      </article>
     </section>
   );
 }
