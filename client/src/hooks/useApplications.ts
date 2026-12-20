@@ -1,91 +1,102 @@
-import { useCallback, useState } from "react";
-import {
-  readApplications,
-  writeApplications,
-} from "../lib/applicationStorage";
+import { useCallback, useEffect, useState } from "react";
+import * as applicationApi from "../lib/applicationApi";
 import type {
   Application,
   ApplicationFormValues,
 } from "../types/application";
 
-interface ApplicationState {
-  applications: Application[];
-  error: string | null;
-}
-
-function loadInitialState(): ApplicationState {
-  try {
-    return { applications: readApplications(), error: null };
-  } catch (error) {
-    return {
-      applications: [],
-      error:
-        error instanceof Error
-          ? error.message
-          : "Applications could not be loaded from this browser.",
-    };
-  }
-}
-
 export function useApplications() {
-  const [state, setState] = useState(loadInitialState);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  const persist = useCallback((applications: Application[]): boolean => {
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
     try {
-      writeApplications(applications);
-      setState({ applications, error: null });
-      return true;
-    } catch (error) {
-      setState((current) => ({
-        ...current,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Changes could not be saved to this browser.",
-      }));
-      return false;
+      setApplications(await applicationApi.listApplications());
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Applications could not be loaded.");
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
-  const addApplication = useCallback(
-    (values: ApplicationFormValues): boolean => {
-      const now = new Date().toISOString();
-      const application: Application = {
-        ...values,
-        id: crypto.randomUUID(),
-        createdAt: now,
-        updatedAt: now,
-      };
+  const replaceApplications = useCallback((next: Application[]) => {
+    setApplications(next);
+  }, []);
 
-      return persist([application, ...state.applications]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const mutate = useCallback(
+    async <T,>(
+      operation: () => Promise<T>,
+      reconcile: (result: T) => void,
+      successMessage: string,
+    ): Promise<boolean> => {
+      setIsSaving(true);
+      setError(null);
+      setSuccess(null);
+      try {
+        const result = await operation();
+        reconcile(result);
+        setSuccess(successMessage);
+        return true;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "The change could not be saved.");
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
     },
-    [persist, state.applications],
+    [],
+  );
+
+  const addApplication = useCallback(
+    async (values: ApplicationFormValues): Promise<boolean> =>
+      mutate(
+        () => applicationApi.createApplication(values),
+        (application) => setApplications((current) => [application, ...current]),
+        "Application added.",
+      ),
+    [mutate],
   );
 
   const updateApplication = useCallback(
-    (id: string, values: ApplicationFormValues): boolean => {
-      const applications = state.applications.map((application) =>
-        application.id === id
-          ? { ...application, ...values, updatedAt: new Date().toISOString() }
-          : application,
-      );
-
-      return persist(applications);
-    },
-    [persist, state.applications],
+    async (id: string, values: ApplicationFormValues): Promise<boolean> =>
+      mutate(
+        () => applicationApi.updateApplication(id, values),
+        (updated) =>
+          setApplications((current) =>
+            current.map((application) => application.id === id ? updated : application),
+          ),
+        "Application updated.",
+      ),
+    [mutate],
   );
 
   const deleteApplication = useCallback(
-    (id: string): boolean =>
-      persist(
-        state.applications.filter((application) => application.id !== id),
+    async (id: string): Promise<boolean> =>
+      mutate(
+        () => applicationApi.deleteApplication(id),
+        () => setApplications((current) => current.filter((application) => application.id !== id)),
+        "Application deleted.",
       ),
-    [persist, state.applications],
+    [mutate],
   );
 
   return {
-    applications: state.applications,
-    error: state.error,
+    applications,
+    error,
+    success,
+    isLoading,
+    isSaving,
+    refresh,
+    replaceApplications,
     addApplication,
     updateApplication,
     deleteApplication,

@@ -13,6 +13,11 @@ interface VitestOptions {
 
 const config: UserConfig & { test: VitestOptions } = {
   plugins: [react()],
+  server: {
+    proxy: {
+      "/api": "http://localhost:5000",
+    },
+  },
   test: {
     environment: "jsdom",
     environmentOptions: {
