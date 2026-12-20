@@ -2,6 +2,7 @@ import type { Application } from "../types/application";
 
 interface ApplicationsListProps {
   applications: Application[];
+  isLoading?: boolean;
   hasFilters: boolean;
   onAdd: () => void;
   onEdit: (application: Application) => void;
@@ -53,12 +54,14 @@ function ApplicationActions({
 
 function ApplicationsList({
   applications,
+  isLoading = false,
   hasFilters,
   onAdd,
   onEdit,
   onDelete,
 }: ApplicationsListProps) {
   if (applications.length === 0) {
+    if (isLoading) return null;
     return (
       <section className="empty-state" aria-live="polite">
         <div className="empty-icon" aria-hidden="true">

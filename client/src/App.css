@@ -449,6 +449,28 @@ select:focus-visible,
   font-size: 0.88rem;
 }
 
+.migration-notice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid #d5e6da;
+  border-radius: 0.7rem;
+  background: #f2f8f3;
+  color: #244333;
+}
+
+.migration-notice div {
+  flex: 1;
+}
+
+.migration-notice p {
+  margin: 0.35rem 0 0;
+  color: #65756c;
+  font-size: 0.84rem;
+}
+
 .application-dialog {
   width: min(100% - 2rem, 42rem);
   max-height: min(90vh, 52rem);
@@ -603,6 +625,10 @@ select:focus-visible,
 }
 
 @media (max-width: 680px) {
+  .migration-notice {
+    align-items: stretch;
+    flex-direction: column;
+  }
   .topbar {
     min-height: 4rem;
   }

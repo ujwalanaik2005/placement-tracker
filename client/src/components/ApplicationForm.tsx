@@ -10,7 +10,8 @@ import {
 
 interface ApplicationFormProps {
   application?: Application;
-  onSave: (values: ApplicationFormValues) => boolean;
+  isSaving?: boolean;
+  onSave: (values: ApplicationFormValues) => Promise<boolean>;
   onCancel: () => void;
 }
 
@@ -32,6 +33,7 @@ function isValidJobUrl(value: string): boolean {
 
 function ApplicationForm({
   application,
+  isSaving = false,
   onSave,
   onCancel,
 }: ApplicationFormProps) {
@@ -87,7 +89,7 @@ function ApplicationForm({
       return;
     }
 
-    const saved = onSave({
+    void onSave({
       company: company.trim(),
       role: role.trim(),
       status,
@@ -96,11 +98,9 @@ function ApplicationForm({
       location: location.trim(),
       jobUrl: jobUrl.trim(),
       notes: notes.trim(),
+    }).then((saved) => {
+      if (saved) onCancel();
     });
-
-    if (saved) {
-      onCancel();
-    }
   }
 
   return (
@@ -261,8 +261,8 @@ function ApplicationForm({
           <button className="button button-secondary" type="button" onClick={onCancel}>
             Cancel
           </button>
-          <button className="button button-primary" type="submit">
-            {application ? "Save changes" : "Add application"}
+          <button className="button button-primary" type="submit" disabled={isSaving}>
+            {isSaving ? "Saving…" : application ? "Save changes" : "Add application"}
           </button>
         </footer>
       </form>
